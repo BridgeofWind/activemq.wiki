@@ -1,0 +1,85 @@
+生产者、消费者的proporties配置如下：
+# tcp://localhost:61616  watchTopicAdvisories表示关闭自身的系统消息地址，如无，则产生ActiveMQ.Advisory.Producer.Topic.topic-1
+spring.activemq.broker-url=tcp://localhost:61616?jms.watchTopicAdvisories=false
+#true 表示使用内置的MQ，false则连接服务器
+spring.activemq.user=admin
+spring.activemq.password=admin
+spring.activemq.in-memory=true
+# 是否在回滚回滚消息之前停止消息传递。这意味着当启用此命令时，消息顺序不会被保留。
+spring.activemq.non-blocking-redelivery=false
+#默认情况下activemq提供的是queue模式，若要使用topic模式需要配置下面配置
+spring.jms.pub-sub-domain=true
+#true表示使用连接池；false时，每发送一条数据创建一个连接
+spring.activemq.pool.enabled=false
+#连接池最大连接数
+spring.activemq.pool.max-connections=10
+#空闲的连接过期时间，默认为30秒
+spring.activemq.pool.idle-timeout=30000
+
+对配置进行获取应用（读取配置文件的一种）
+@Configuration
+public class ApplicationConfig {
+    @Value("${spring.activemq.broker-url}")
+    private String url;
+    @Value("${spring.activemq.user}")
+    private String user;
+    @Value("${spring.activemq.password}")
+    private String password;
+
+    public JmsMessagingTemplate getJSM(){
+         return  new JmsMessagingTemplate(activeMQConnectionFactory());
+    }
+
+    public ActiveMQConnectionFactory activeMQConnectionFactory(){
+        ActiveMQConnectionFactory activeMQConnectionFactory=new ActiveMQConnectionFactory();
+        activeMQConnectionFactory.setBrokerURL(this.url);
+        activeMQConnectionFactory.setUserName(this.user);
+        activeMQConnectionFactory.setPassword(this.password);
+        return activeMQConnectionFactory;
+    }
+}
+
+生产者代码：
+@RestController
+@Api("消息的生产者")
+public class ProviderService {
+
+    //注入springboot封装的工具类
+    @Autowired
+    private ApplicationConfig applicationConfig;
+    @PostMapping("/send")
+    @ApiOperation("发送的消息")
+    public String send(User user) {
+        try {
+            Connection topicConnection = applicationConfig.activeMQConnectionFactory().createConnection();
+            Session session =topicConnection.createSession(true,Session.AUTO_ACKNOWLEDGE);
+            Topic topic = session.createTopic("topic-1");
+            MessageProducer producer = session.createProducer(topic);
+            Message message = session.createTextMessage(user.getUsername());
+            producer.send(topic,message);
+            session.commit();
+            producer.close();
+            session.close();
+            topicConnection.close();
+        }catch (JMSException e){
+
+        }
+        return user.toString();
+    }
+}
+ 
+消费者代码：
+@Component
+public class ConsumerController{
+
+    @Autowired
+    private ApplicationConfig applicationConfig;
+    @JmsListener(destination = "topic-1")
+    public void handleMessage(String message) {
+        System.out.println("================================"+message+"================================");
+    }
+}
+
+
+备注：
+spring.activemq.broker-url=tcp://localhost:61616?jms.watchTopicAdvisories=false 中的jms.watchTopicAdvisories=false一定要配置，否则topic会是ActiveMQ.Advisory.Producer.Topic.topic-1
