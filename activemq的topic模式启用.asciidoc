@@ -16,6 +16,7 @@ spring.activemq.pool.max-connections=10
 #空闲的连接过期时间，默认为30秒
 spring.activemq.pool.idle-timeout=30000
 
+
 对配置进行获取应用（读取配置文件的一种）
 @Configuration
 public class ApplicationConfig {
@@ -39,11 +40,11 @@ public class ApplicationConfig {
     }
 }
 
+
 生产者代码：
 @RestController
 @Api("消息的生产者")
 public class ProviderService {
-
     //注入springboot封装的工具类
     @Autowired
     private ApplicationConfig applicationConfig;
@@ -62,16 +63,16 @@ public class ProviderService {
             session.close();
             topicConnection.close();
         }catch (JMSException e){
-
         }
         return user.toString();
     }
 }
  
+
+
 消费者代码：
 @Component
 public class ConsumerController{
-
     @Autowired
     private ApplicationConfig applicationConfig;
     @JmsListener(destination = "topic-1")
