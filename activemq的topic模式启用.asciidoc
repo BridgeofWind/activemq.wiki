@@ -81,6 +81,36 @@ public class ConsumerController{
     }
 }
 
+或者
+/**
+     * 
+     * 注入顺序，构造器>>Autowired>>PostConstruct
+     */
+    @PostConstruct
+    public void handle(){
+        try {
+            Connection connection=applicationConfig.getConnectionFactory().createTopicConnection();
+            connection.start();
+            Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+            Topic topic = session.createTopic("topic-1");
+            MessageConsumer consumer = session.createConsumer(topic);
+            //设置监听
+            consumer.setMessageListener(new MessageListener() {
+                @Override
+                public void onMessage(Message message) {
+                    try {
+                        TextMessage textMessage=(TextMessage)message;
+                        System.out.println("================="+textMessage.getText()+"==================");
+                    } catch (JMSException e) {
+                        System.out.println("异常"+"========================================");
+                    }
+                }
+            });
+            consumer.receive();
+        } catch (JMSException e) {
+            e.printStackTrace();
+        }
+    }
 
 备注：
 spring.activemq.broker-url=tcp://localhost:61616?jms.watchTopicAdvisories=false 中的jms.watchTopicAdvisories=false一定要配置，否则topic会是ActiveMQ.Advisory.Producer.Topic.topic-1
